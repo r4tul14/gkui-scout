@@ -1,0 +1,238 @@
+rules_version = '2';
+
+// ============================================================
+//  GKUI Scout Unit — Firestore Security Rules
+//  • Everyone can READ public website content.
+//  • Only signed-in users listed in /admins/{uid} can WRITE.
+//  • The admins list itself can only be changed from the
+//    Firebase Console (never from the website).
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() &&
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'superadmin']));
+    }
+    function isSuper() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superadmin';
+    }
+    // Basic size/shape checks for every content document
+    function validDoc() {
+      return request.resource.data.keys().size() <= 40;
+    }
+    // Images are stored as compressed data-URLs (< ~1 MB doc limit)
+    function validImage(field) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() < 1000000);
+    }
+
+    // ---- Admin list: a user may only check their OWN admin status ----
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ---- Site settings (school, scout unit, contact, logo) ----
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() && docId == 'main' && validDoc();
+    }
+
+    match /team/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc() && validImage('photo');
+      allow delete: if isAdmin();
+    }
+    match /patrols/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc();
+      allow delete: if isAdmin();
+    }
+    match /members/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc() && validImage('photo');
+      // A member may update ONLY their own profile photo — nothing else, ever.
+      allow update: if signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.memberId == id
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo', 'updatedAt'])
+        && request.resource.data.photo is string
+        && request.resource.data.photo.matches('^data:image/(jpeg|png|webp);base64,.*')
+        && request.resource.data.photo.size() < 950000;
+      allow delete: if isAdmin();
+    }
+    match /honors/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc() && validImage('photo');
+      allow delete: if isAdmin();
+    }
+    match /lessons/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc();
+      allow delete: if isAdmin();
+    }
+    match /info/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc();
+      allow delete: if isAdmin();
+    }
+    match /downloads/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc();
+      allow delete: if isAdmin();
+    }
+    // Download Center file contents (fetched only when downloading)
+    match /files/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['data','name','type','size'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000;
+      allow delete: if isAdmin();
+    }
+    match /notices/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc();
+      allow delete: if isAdmin();
+    }
+    match /activities/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc() && validImage('image');
+      allow delete: if isAdmin();
+    }
+    match /achievements/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc() && validImage('image');
+      allow delete: if isAdmin();
+    }
+    match /gallery/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && validDoc()
+        && request.resource.data.image is string
+        && validImage('image');
+      allow delete: if isAdmin();
+    }
+
+    // ---- Join applications ----
+    // Anyone may SUBMIT (create) an application with strict validation.
+    // Only admins can read, update status or delete (protects students' phone numbers).
+    match /applications/{id} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['name','cls','roll','guardian','phone','patrol','message','status','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.cls is string && request.resource.data.cls.size() <= 100
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 11 && request.resource.data.phone.size() <= 20
+        && request.resource.data.get('roll', '').size() <= 100
+        && request.resource.data.get('guardian', '').size() <= 100
+        && request.resource.data.get('patrol', '').size() <= 100
+        && request.resource.data.get('message', '').size() <= 1000
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
+
+    // ---- Feedback ----
+    match /feedback/{id} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['name','contact','rating','message','status','createdAt'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 1500
+        && request.resource.data.get('name', '').size() <= 100
+        && request.resource.data.get('contact', '').size() <= 100
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 0 && request.resource.data.rating <= 5
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
+
+    // ---- Public gallery photo submissions ----
+    // Anyone may SUBMIT a photo + description. It is NOT public:
+    // only admins can read it; it appears on the site only after an admin
+    // approves it (the admin panel copies it into the public "gallery" collection).
+    match /gallerySubmissions/{id} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['name','contact','caption_bn','caption_en','category','image','status','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.get('contact', '').size() <= 100
+        && request.resource.data.caption_bn is string
+        && request.resource.data.caption_bn.size() > 0 && request.resource.data.caption_bn.size() <= 500
+        && request.resource.data.get('caption_en', '').size() <= 500
+        && request.resource.data.get('category', '').size() <= 60
+        && request.resource.data.image is string
+        && request.resource.data.image.matches('^data:image/(jpeg|png|webp);base64,.*')
+        && request.resource.data.image.size() < 950000
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+    }
+
+    // ---- Member account system (v8) ----
+    // users/{uid}: role + status. ONLY Super Admin may create/modify accounts
+    // (except the one-time bootstrap that creates the FIRST superadmin).
+    // Members can read ONLY their own doc and can never change their role or status.
+    match /users/{uid} {
+      function validUser(d) {
+        return d.keys().hasOnly(['uid','email','name','role','memberId','patrolId','status','mustChangePassword','createdAt','note'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+          && d.email is string && d.email.size() > 0 && d.email.size() <= 150
+          && d.role in ['member', 'admin', 'superadmin']
+          && d.status in ['active', 'pending', 'disabled'];
+      }
+      allow get, list: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && validUser(request.resource.data)
+        && ((// one-time bootstrap of the first Super Admin
+             !exists(/databases/$(database)/documents/security/bootstrap)
+             && request.resource.data.role == 'superadmin')
+            || (// afterwards, only an existing Super Admin creates accounts
+                isSuper()));
+      allow update: if isSuper() && validUser(request.resource.data);
+      allow delete: if isSuper();
+    }
+
+    // security/bootstrap: one-time Super Admin claim marker.
+    // Created exactly once (a document cannot be created twice), never updated/deleted.
+    match /security/{docId} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['by', 'createdAt'])
+        && request.resource.data.by is string;
+      allow update, delete: if false;
+    }
+
+    // attendance: participation records. Staff manage them; a member may read
+    // ONLY the records linked to their own account (the query must filter by uid).
+    match /attendance/{id} {
+      allow read: if signedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create, update: if isAdmin() && validDoc()
+        && request.resource.data.keys().hasOnly(['uid','memberId','activityId','date','status','note'])
+        && request.resource.data.uid is string  // may be empty when the member has no account yet
+        && request.resource.data.memberId is string
+        && request.resource.data.activityId is string
+        && request.resource.data.date is string && request.resource.data.date.size() <= 10
+        && request.resource.data.status in ['present', 'absent', 'excused']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500;
+      allow delete: if isAdmin();
+    }
+
+    // Everything else is denied by default.
+  }
+}

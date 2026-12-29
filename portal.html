@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Scout Portal | GKUI Scout Unit</title>
+  <meta name="description" content="GKUI Scout Unit Member Portal — notices, activities, participation and progress for registered scouts.">
+  <meta name="theme-color" content="#0a6b1f">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta property="og:image" content="assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // apply saved / system theme before first paint (no flash)
+    (function () { try { var t = localStorage.getItem('gkui_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.dataset.theme = t; } catch (e) {} })();
+  </script>
+</head>
+<body>
+  <div id="bootNote" style="position:fixed;left:12px;right:12px;bottom:12px;z-index:99998;background:rgba(9,26,17,.92);color:#eaf3ee;border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:12px 16px;font:600 13px/1.7 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)">⚜️ লোড হচ্ছে… যদি ১০ সেকেন্ড পরেও পেজ না খোলে — ফাইলটি <b>Chrome ব্রাউজারে</b> খুলুন (ফাইল ম্যানেজারে চাপ ধরে → Open with → Chrome)। Google Drive-এর প্রিভিউতে ওয়েবসাইট চলে না।</div>
+
+  <div id="root">
+    <div class="m-login" style="min-height:70vh;display:grid;place-items:center"><div class="loader"><div class="spin"></div><span>লোড হচ্ছে... / Loading...</span></div></div>
+  </div>
+
+  <script type="module" src="js/member.js"></script>
+
+<script>
+// Load watchdog — slow phones get an auto-hiding notice; broken loads get an explanation
+(function () {
+  var ready = function () { return window.__gkuiReady || window.__mbrReady; };
+  var bn = document.getElementById("bootNote");
+  function hide() { if (bn) { bn.style.display = "none"; } }
+  setTimeout(hide, 10000);
+  function pollHide() { var t = setInterval(function () { if (ready()) { clearInterval(t); hide(); var b = document.getElementById("bootNote"); if (b) b.remove(); } }, 400); }
+  function show() {
+    if (ready()) { hide(); return; }
+    var loc = location.protocol === "file:" || location.protocol === "about:" || location.protocol === "content:";
+    var viewer = loc && (String(navigator.userAgent).indexOf("Drive") > -1 || location.href.indexOf("viewerng") > -1);
+    var drive = !loc && (document.referrer.indexOf("drive") > -1 || location.href.indexOf("drive") > -1);
+    var head = viewer ? "প্রিভিউতে ওয়েবসাইট চলে না"
+      : drive ? "Google Drive প্রিভিউতে ওয়েবসাইট চলে না"
+      : loc ? "সরাসরি খুললে পোর্টাল চলবে না"
+      : "পোর্টাল এখনো লোড হয়নি";
+    var body = viewer || drive ? "Google Drive-এর প্রিভিউ স্ক্রিপ্ট চালায় না, তাই এখানে কিছু দেখা যাচ্ছে না। ফাইলটি ডাউনলোড করে ডিভাইসে খুলতে হবে।"
+      : loc ? "এই পোর্টালটি ES Modules ব্যবহার করে — ফাইল থেকে সরাসরি (file://) খুললে ব্রাউজার স্ক্রিপ্ট ব্লক করে।"
+      : "পেজটি এখনো প্রস্তুত হয়নি — ইন্টারনেট ধীর হলে একটু অপেক্ষা করুন। এই বার্তাটি নিজে থেকেই মিলিয়ে যাবে।";
+    var chrome = '<b style="color:#ffd98a">সমাধান:</b> Chrome অ্যাপ খুলে ফাইলটি সেখানে খুলুন — ফাইল ম্যানেজারে ফাইলটি <b>চাপ ধরে (long-press) → Open with → Chrome</b> নির্বাচন করুন। অথবা GitHub Pages-এ আপলোড করে লিংক ব্যবহার করুন।';
+    var fix = viewer
+      ? chrome
+      : loc
+      ? '<b style="color:#ffd98a">সমাধান:</b> ওয়েবসাইটটি সবসময় <b style="color:#8fe0a8">preview.html</b> / <b style="color:#8fe0a8">admin-preview.html</b> ফাইল থেকে খুলুন (এগুলো সবসময় কাজ করে), অথবা GitHub Pages-এ আপলোড করুন। পোর্টালের জন্য ওয়েবসাইট ফাইল থেকে “স্কাউট লগইন” লিংক ব্যবহার করুন।'
+      : (drive
+        ? '<b style="color:#ffd98a">সমাধান:</b> ফাইলটি প্রথমে <b style="color:#8fe0a8">ডাউনলোড (Download)</b> করুন, তারপর ডিভাইসের ফাইল ম্যানেজার থেকে সরাসরি খুলুন। ওয়েবসাইট সবসময়ের জন্য চালাতে হলে GitHub Pages-এ আপলোড করুন।'
+        : 'ইন্টারনেট সংযোগ পরীক্ষা করে পেজটি রিফ্রেশ করুন। GitHub Pages-এ ডিপ্লয় করলে এই সমস্যা আর হবে না।');
+    var m = document.createElement("div");
+    m.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(3,20,10,.96);display:grid;place-items:center;padding:18px";
+    m.innerHTML = '<div style="max-width:520px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:28px 26px;color:#eaf3ee;backdrop-filter:blur(14px);text-align:center">' +
+      '<div style="font-size:2.2rem">⚜️</div>' +
+      '<h2 style="margin:10px 0 6px;color:#fff;font-size:1.2rem">' + head + '</h2>' +
+      '<p style="line-height:1.8;margin:0 0 6px;color:#c9dccf">' + body + '</p>' +
+      '<p style="line-height:1.8;margin:0 0 14px;color:#9db8ab;font-size:.9rem">' + fix + '</p>' +
+      '<button onclick="this.closest(\'div\').parentElement.remove()" style="background:#18a838;color:#fff;border:0;padding:10px 22px;border-radius:12px;font-weight:700;cursor:pointer">বুঝেছি / OK</button></div>';
+    document.body.appendChild(m);
+    pollHide();
+  }
+  function schedule() { setTimeout(show, 6000); }
+  if (document.readyState === 'complete') schedule();
+  else window.addEventListener('load', schedule);
+})();
+</script>
+</body>
+</html>

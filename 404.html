@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>404 — পেজটি পাওয়া যায়নি | Page not found</title>
+  <link rel="icon" href="assets/favicon.png">
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:"Noto Sans Bengali",system-ui,sans-serif;background:#0a6b1f;color:#fff;text-align:center}
+    a{color:#fdf8e8}
+  </style>
+  <script>
+    // GitHub Pages serves this file for unknown URLs → send visitors to the site's own 404 page.
+    (function () {
+      var path = location.pathname, base = path.replace(/\/[^\/]*$/, '/');
+      // If the site lives at /<repo>/, keep that prefix
+      var parts = path.split('/').filter(Boolean);
+      if (location.hostname.endsWith('github.io') && parts.length) base = '/' + parts[0] + '/';
+      location.replace(base + '#notfound');
+    })();
+  </script>
+</head>
+<body>
+  <div>
+    <h1>404</h1>
+    <p>পেজটি পাওয়া যায়নি · Page not found</p>
+    <p><a href="./">← হোমে ফিরে যান / Back to Home</a></p>
+  </div>
+</body>
+</html>
